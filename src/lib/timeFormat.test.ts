@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { UI_LOCALE } from "./locale";
-import { calendarSlotLabelFormat, DATE_TIME, formatDateTime, formatMinutesOfDay, formatTime } from "./timeFormat";
+import { calendarSlotLabelFormat, DATE_TIME, formatDateTime, formatMinutesOfDay, formatTime, wallClockInZone } from "./timeFormat";
 
 // PAC-55. Local times built in the test's own zone, so formatting in that
 // zone yields exactly these clock values whatever the machine's zone is.
@@ -56,6 +56,38 @@ describe("calendar hour axis (AC-8 unit half)", () => {
   it("keeps the library default on 12h and is 24-hour on 24h", () => {
     expect(calendarSlotLabelFormat("12h")).toBeUndefined();
     expect(calendarSlotLabelFormat("24h")).toEqual({ hour: "2-digit", minute: "2-digit", hour12: false });
+  });
+});
+
+// PAC-44 (`e2e/TESTIDS-REQUIRED.md` §1): the `booking-slot-<HH:MM>` id's
+// clock. Locale-independent and 24-hour on purpose — the shown label carries
+// the user's 12/24 choice and a locale-dependent space before AM/PM (modern
+// ICU emits U+202F), which is exactly what made the e2e selector fragile.
+describe("the 24-hour wall clock of a zone (PAC-44)", () => {
+  it("reads the wall clock of the zone, not of UTC or the browser", () => {
+    // 2030-03-05T08:00Z is 17:00 in Tokyo (UTC+09:00) and 09:00 in Paris.
+    expect(wallClockInZone("2030-03-05T08:00:00Z", "Asia/Tokyo")).toBe("17:00");
+    expect(wallClockInZone("2030-03-05T08:00:00Z", "Europe/Paris")).toBe("09:00");
+    expect(wallClockInZone("2030-03-05T08:00:00Z", "UTC")).toBe("08:00");
+  });
+
+  it("zero-pads, and writes midnight as 00:00 rather than 24:00", () => {
+    expect(wallClockInZone("2030-03-05T04:30:00Z", "Asia/Tokyo")).toBe("13:30");
+    expect(wallClockInZone("2030-03-05T15:00:00Z", "Asia/Tokyo")).toBe("00:00");
+    expect(wallClockInZone("2030-03-05T23:05:00Z", "UTC")).toBe("23:05");
+    expect(wallClockInZone("2030-03-05T00:00:00Z", "UTC")).toBe("00:00");
+    expect(wallClockInZone("2030-03-05T12:00:00Z", "UTC")).toBe("12:00");
+  });
+
+  it("follows a zone across its own transition", () => {
+    // America/New_York loses 02:00 on 2027-03-14: 06:30Z is 01:30, 07:30Z is 03:30.
+    expect(wallClockInZone("2027-03-14T06:30:00Z", "America/New_York")).toBe("01:30");
+    expect(wallClockInZone("2027-03-14T07:30:00Z", "America/New_York")).toBe("03:30");
+  });
+
+  it("keeps a half-hour zone's minutes", () => {
+    expect(wallClockInZone("2030-03-05T08:00:00Z", "Asia/Kolkata")).toBe("13:30");
+    expect(wallClockInZone("2030-03-05T08:00:00Z", "Asia/Kathmandu")).toBe("13:45");
   });
 });
 

@@ -577,6 +577,7 @@ export function LinkEditDrawer({ open, onOpenChange, link }: LinkEditDrawerProps
             <Label htmlFor="link-title">Title</Label>
             <Input
               id="link-title"
+              data-testid="link-title-input"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="e.g. Intro chat"
@@ -594,6 +595,7 @@ export function LinkEditDrawer({ open, onOpenChange, link }: LinkEditDrawerProps
                   <button
                     key={d}
                     type="button"
+                    data-testid={`link-duration-${d}`}
                     onClick={() => toggleDuration(d)}
                     aria-pressed={on}
                     className={`rounded-full border px-3 py-1.5 text-sm font-medium transition ${
@@ -638,11 +640,11 @@ export function LinkEditDrawer({ open, onOpenChange, link }: LinkEditDrawerProps
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2">
               <Label htmlFor="window-start">Start</Label>
-              <Input id="window-start" type="time" step="900" value={windowStart} onChange={(e) => setWindowStart(e.target.value)} />
+              <Input id="window-start" data-testid="link-window-start" type="time" step="900" value={windowStart} onChange={(e) => setWindowStart(e.target.value)} />
             </div>
             <div className="space-y-2">
               <Label htmlFor="window-end">End</Label>
-              <Input id="window-end" type="time" step="900" value={windowEnd} onChange={(e) => setWindowEnd(e.target.value)} />
+              <Input id="window-end" data-testid="link-window-end" type="time" step="900" value={windowEnd} onChange={(e) => setWindowEnd(e.target.value)} />
             </div>
           </div>
 
@@ -757,6 +759,7 @@ export function LinkEditDrawer({ open, onOpenChange, link }: LinkEditDrawerProps
                   <button
                     key={opt.value}
                     type="button"
+                    data-testid={`link-usage-type-${opt.value}`}
                     onClick={() => setUsageType(opt.value)}
                     aria-pressed={on}
                     className={`rounded-lg border p-3 text-left transition ${
@@ -907,7 +910,13 @@ export function LinkEditDrawer({ open, onOpenChange, link }: LinkEditDrawerProps
           <Button variant="ghost" onClick={() => requestOpenChange(false)} disabled={mutation.isPending}>
             Cancel
           </Button>
-          <Button onClick={submit} disabled={!canSave || mutation.isPending || refusalBaselinePending}>
+          {/* The drawer's one submit, in both modes: the e2e suite reaches it
+              through `link-create-open`, which only ever opens create. */}
+          <Button
+            onClick={submit}
+            data-testid="link-create-submit"
+            disabled={!canSave || mutation.isPending || refusalBaselinePending}
+          >
             {mutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
             {isEdit ? "Save changes" : "Create link"}
           </Button>

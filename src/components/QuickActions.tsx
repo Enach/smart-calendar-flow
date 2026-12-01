@@ -81,6 +81,7 @@ export function QuickActions({ weekISO, onScheduleMeeting }: QuickActionsProps) 
           </button>
         )}
         <button
+          data-testid="focus-run-button"
           onClick={runFocus}
           disabled={running}
           className="flex w-full items-center justify-between rounded-lg border border-border bg-background px-3 py-2 text-sm font-medium text-foreground transition hover:border-primary/40 hover:bg-primary-muted disabled:opacity-50"

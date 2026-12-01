@@ -111,3 +111,47 @@ describe("QuickActions run focus engine with failed days (PAC-122 SF-050)", () =
     expect(toast.success).not.toHaveBeenCalled();
   });
 });
+
+// PAC-44 (`e2e/TESTIDS-REQUIRED.md` §4): `focus-run-button` is the one control
+// that triggers POST /api/focus/run. The id is a contract with the e2e suite,
+// so it is asserted as a literal here — and against what pressing it does,
+// not just against its presence.
+describe("PAC-44 focus-run-button", () => {
+  beforeEach(() => {
+    toast.success.mockReset();
+    toast.error.mockReset();
+    fetchMock.mockReset();
+    vi.stubGlobal("fetch", fetchMock);
+  });
+
+  afterAll(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("is the control that runs the focus engine", async () => {
+    const runs: string[] = [];
+    fetchMock.mockImplementation(async (input) => {
+      const path = new URL(String(input), window.location.origin).pathname;
+      if (path === "/api/focus/run") {
+        runs.push(path);
+        return jsonResponse({ weekStart: "2026-11-02T00:00:00Z", createdBlocks: [], skippedDays: [], totalMinutes: 0, errors: [] });
+      }
+      return jsonResponse({ error: "not here" }, 404);
+    });
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter>
+          <QuickActions weekISO="2026-11-02" onScheduleMeeting={() => {}} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    const button = screen.getByTestId("focus-run-button");
+    // One id, on the run control — not on "Clear focus blocks" beside it.
+    expect(button).toHaveAccessibleName(/run focus engine/i);
+    expect(screen.getAllByTestId("focus-run-button")).toHaveLength(1);
+
+    fireEvent.click(button);
+    await waitFor(() => expect(runs).toEqual(["/api/focus/run"]));
+  });
+});

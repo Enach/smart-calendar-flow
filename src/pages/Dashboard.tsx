@@ -33,6 +33,7 @@ import { focusRunNotice } from "@/business/focusRunNotice";
 import type { AINotConfigured, CalendarEvent, ParseResult } from "@/api/types";
 import { UI_LOCALE } from "@/lib/locale";
 import { eventChipColors } from "@/lib/eventChip";
+import { focusBlockKey } from "@/lib/localDate";
 import { useTimeFormat } from "@/contexts/TimeFormatContext";
 import { calendarSlotLabelFormat, formatTime } from "@/lib/timeFormat";
 import { effectOf } from "@/api/effects";
@@ -350,6 +351,14 @@ export default function Dashboard() {
     [events, settings],
   );
 
+  // The visible range read, and nothing in it. The e2e suite needs this state
+  // distinguishable from "not loaded yet" (TESTIDS §4); FullCalendar renders
+  // the same empty grid either way, so the marker is the only difference.
+  // Announced to screen readers for the same reason a sighted user can tell:
+  // the grid is blank on purpose.
+  const calendarEmpty =
+    !eventsLoading && !eventsError && !calendarNotConnected && fcEvents.length === 0;
+
   // Navigation helpers wired to FullCalendar's API so they work in any view
   const goPrev = () => calRef.current?.getApi().prev();
   const goNext = () => calRef.current?.getApi().next();
@@ -494,6 +503,11 @@ export default function Dashboard() {
                     </button>
                   </div>
                 )}
+                {calendarEmpty && (
+                  <p data-testid="calendar-empty" role="status" className="sr-only">
+                    Nothing on your calendar for this period.
+                  </p>
+                )}
                 {eventsError && events.length > 0 && !calendarNotConnected && (
                   <InlineError
                     compact
@@ -536,9 +550,22 @@ export default function Dashboard() {
                     const startStr = arg.event.start
                       ? formatTime(arg.event.start, tf)
                       : "";
+                    // FullCalendar gives an event no role and no id of its own
+                    // in the DOM, so the e2e suite had to find events by their
+                    // title text — which the 🎯/🏠 prefixes decorate (TESTIDS
+                    // §4). The focus id is nested inside the event id rather
+                    // than replacing it, so an event is addressable both ways.
                     return (
-                      <div className="pd-event">
-                        <div className="pd-event-title" title={arg.event.title}>
+                      <div className="pd-event" data-testid={`calendar-event-${arg.event.id}`}>
+                        <div
+                          className="pd-event-title"
+                          title={arg.event.title}
+                          data-testid={
+                            ext.isFocus && arg.event.start
+                              ? `focus-block-${focusBlockKey(arg.event.start)}`
+                              : undefined
+                          }
+                        >
                           {arg.event.title}
                         </div>
                         {!isShort && (

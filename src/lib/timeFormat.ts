@@ -46,6 +46,28 @@ export function formatTimeInZone(value: DateLike, zone: string): string {
 }
 
 /**
+ * The 24-hour wall clock (`HH:MM`) of `value` in a given IANA zone.
+ *
+ * Not a display format, and deliberately not the user's clock: this is the
+ * stable string the e2e suite's `booking-slot-<HH:MM>` test ids carry
+ * (`e2e/TESTIDS-REQUIRED.md` §1, PAC-44). The shown label is
+ * `formatTimeInZone` — it carries the 12/24 choice and a locale-dependent
+ * space before AM/PM (modern ICU emits U+202F), which is what made the suite's
+ * old "any button whose label is a clock time" selector fragile. It lives here
+ * because this file is the app's one time-of-day formatting path (AC-7).
+ */
+export function wallClockInZone(value: DateLike, zone: string): string {
+  const parts = new Intl.DateTimeFormat(UI_LOCALE, {
+    timeZone: zone,
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(toDate(value));
+  const get = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? "";
+  return `${get("hour").padStart(2, "0")}:${get("minute").padStart(2, "0")}`;
+}
+
+/**
  * A date with a time of day. `options` are the call site's own date and time
  * options (or none, for the locale's full default); on 24h only the clock
  * changes: two-digit hour, no AM/PM, any seconds kept.

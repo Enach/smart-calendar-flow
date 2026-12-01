@@ -326,7 +326,12 @@ function PageHeader({
           <h1 className="font-serif text-3xl tracking-tight text-foreground">My Team</h1>
           <Popover open={open} onOpenChange={setOpen}>
             <PopoverTrigger asChild>
-              <button className="flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5 text-sm text-foreground hover:bg-muted">
+              {/* The trigger shows the *current* team, so the e2e suite cannot
+                  find it by the name it wants to switch to (TESTIDS §3). */}
+              <button
+                data-testid="team-switcher"
+                className="flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5 text-sm text-foreground hover:bg-muted"
+              >
                 <span className="font-medium">
                   {activeTeam ? activeTeam.name : "No team selected"}
                 </span>
@@ -342,6 +347,7 @@ function PageHeader({
               {teams.map((t) => (
                 <button
                   key={t.id}
+                  data-testid={`team-option-${t.id}`}
                   onClick={() => {
                     onSwitchTeam(t.id);
                     setOpen(false);
