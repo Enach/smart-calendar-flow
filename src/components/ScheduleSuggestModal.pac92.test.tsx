@@ -70,11 +70,17 @@ describe("PAC-92: the suggest failure in the Schedule meeting modal", () => {
     expect(notice).toHaveTextContent(API_MESSAGES.budgetRead);
   });
 
-  it("a 500: tagged http, on a read, and the server's own words are shown", async () => {
+  // PAC-69 (#224) landed between this test being written and merged: a >= 500
+  // is now worded from its status, so the server's fixed `internal error`
+  // never reaches the notice. The tagging this test exists for — the kind, the
+  // effect, and the surface being visible to the e2e assertNotDemo guard — is
+  // unchanged, including the kind still being `http`.
+  it("a 500: tagged http, on a read, worded from the status (PAC-69)", async () => {
     const notice = await searchFailing(server500);
     expect(notice).toHaveAttribute("data-error-kind", "http");
     expect(notice).toHaveAttribute("data-effect", "read");
-    expect(notice).toHaveTextContent("internal error");
+    expect(notice).toHaveTextContent(API_MESSAGES.serverProblem);
+    expect(notice.textContent ?? "").not.toMatch(/internal error/i);
   });
 
   it("a new search clears the previous failure", async () => {
