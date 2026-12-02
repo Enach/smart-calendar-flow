@@ -298,6 +298,42 @@ export function isRequestTooLarge(e: unknown): boolean {
 }
 
 /**
+ * PAC-69 follow-up: the 5xx boundary itself, in one place.
+ *
+ * Six places decided "the server failed" with their own `>= 500` literal: the
+ * generic wording (PAC-69), the booking's "may have been saved" (contract
+ * §2.4), `interpretResponse`'s gateway branch, the booking page's submit
+ * handler, the link editor's outcome-unknown rule and SF-004's sign-out text.
+ * Each asks a DIFFERENT question of the answer — which sentence, was it lost,
+ * is the outcome unknown — so they are not folded into one kind; what they
+ * share is only where the boundary sits, and that now lives here. A contract
+ * that moved the boundary (a 5xx range that starts elsewhere, a status the
+ * server stops sending) is then one edit, not a hunt through three surfaces.
+ *
+ * Deliberately NOT an `ApiFailureKind`: `classifyApiFailure`'s kinds are
+ * rendered into the DOM as `data-error-kind` and branched on by
+ * ArchivedLinkDialog, so a new kind would change surfaces this rule has no
+ * business touching. A 5xx also carries no payload of its own — unlike a 429's
+ * `Retry-After`, which is why that one earned a subclass.
+ */
+export const SERVER_FAILURE_MIN_STATUS = 500;
+
+/** Whether an HTTP status says the server failed. `undefined` (no status) is not a server failure. */
+export function isServerStatus(status: number | undefined): boolean {
+  return status !== undefined && status >= SERVER_FAILURE_MIN_STATUS;
+}
+
+/**
+ * An HTTP error answer whose status says the server failed. False for a lost
+ * answer (`ApiGatewayError`, `ApiUnreachableError`): those are classified
+ * `lost` and carry no status the server chose. Use `isServerStatus` instead
+ * where a status is already in hand from a `Response` or a broader reader.
+ */
+export function isServerFailure(e: unknown): boolean {
+  return isApiHttpError(e) && isServerStatus(e.status);
+}
+
+/**
  * Why the room list could not be read (PAC-41 AC-16), or null when the
  * request was only cancelled because the page is being left. The two 401s are
  * told apart by body, never by status (contract listRooms): "calendar not
@@ -635,7 +671,7 @@ export function apiFailureMessage(e: unknown, effect: ApiEffect, shorten?: strin
       return { message: API_MESSAGES.lostRead, retry: true };
     default:
       // Booking create: every 5xx other than the budget 503 is "may have been saved" (contract §2.4).
-      if (effect === "booking" && isApiHttpError(e) && e.status >= 500) return { message: API_MESSAGES.lostBooking, retry: false };
+      if (effect === "booking" && isServerFailure(e)) return { message: API_MESSAGES.lostBooking, retry: false };
       return { message: httpErrorMessage(e), retry: effect === "read" };
   }
 }
@@ -652,7 +688,7 @@ function httpErrorMessage(e: unknown): string {
     // tells them what to do next. (A 5xx whose body is not JSON never gets
     // here at all — interpretResponse raises ApiGatewayError, classified
     // "lost" — so this covers the JSON-enveloped 5xx the backend now sends.)
-    if (e.status >= 500) return API_MESSAGES.serverProblem;
+    if (isServerStatus(e.status)) return API_MESSAGES.serverProblem;
     const data = e.data as { error?: string; message?: string; detail?: string } | undefined;
     const detail = data?.error ?? data?.message ?? data?.detail;
     const teams = e.status === 400 && detail ? TEAMS_CONNECT_TEXT.get(detail) : undefined;
@@ -770,7 +806,7 @@ export function interpretResponse<T>(res: Response, text: string): T {
     }
   }
   if (!res.ok) {
-    if (res.status >= 500 && (!ct.includes("application/json") || !parsed)) throw new ApiGatewayError(res.status);
+    if (isServerStatus(res.status) && (!ct.includes("application/json") || !parsed)) throw new ApiGatewayError(res.status);
     // NEW-booking-rate-limit: the only place `Retry-After` is still readable —
     // the four error classes are all the caller ever sees.
     if (res.status === 429) throw new ApiRateLimitedError(parsed ? data : undefined, res.headers.get("retry-after"));

@@ -1,5 +1,5 @@
 /** SF-004: the wording of a sign-out the server did not confirm. */
-import { API_MESSAGES, apiFailureMessage, classifyApiFailure, isApiHttpError } from "@/api/client";
+import { API_MESSAGES, apiFailureMessage, classifyApiFailure, isApiHttpError, isServerFailure } from "@/api/client";
 
 export const SIGN_OUT_NOT_CONFIRMED_TITLE = "Sign-out not confirmed";
 export const SIGN_OUT_NOT_CONFIRMED_TEXT =
@@ -20,6 +20,6 @@ const SERVER_PROBLEM = API_MESSAGES.serverProblem;
 export function signOutFailureReason(error: unknown): string {
   if (classifyApiFailure(error) !== "http") return apiFailureMessage(error, "read").message;
   if (!isApiHttpError(error)) return "";
-  if (error.status >= 500) return SERVER_PROBLEM;
+  if (isServerFailure(error)) return SERVER_PROBLEM;
   return `Paceday answered with an error (HTTP ${error.status}). Try again shortly.`;
 }
