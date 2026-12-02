@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
+import { DayButton as DefaultDayButton, type DayButtonProps } from "react-day-picker";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { ArrowLeft, CalendarDays, CheckCircle2, Clock, Globe, Loader2, Users } from "lucide-react";
 
@@ -26,7 +27,7 @@ import type { BookingConfirmation, BookingSlot, PublicLinkInfo } from "@/api/typ
 import { toast } from "@/hooks/useToast";
 import { cn } from "@/lib/utils";
 import { TOP_LEVEL_LINK_TARGET } from "@/lib/framing";
-import { formatTimeInZone } from "@/lib/timeFormat";
+import { formatTimeInZone, wallClockInZone } from "@/lib/timeFormat";
 import {
   browserTimeZone,
   dateKeyInZone,
@@ -41,6 +42,27 @@ import {
   zoneNoonInstant,
   zoneOffsetLabel,
 } from "@/lib/timeZone";
+
+/**
+ * The grid's day button, with the day's own `YYYY-MM-DD` key on it
+ * (`e2e/TESTIDS-REQUIRED.md` §1: `booking-day-<YYYY-MM-DD>`). The e2e suite
+ * used to guess react-day-picker's `labelDayButton` wording, which has changed
+ * between the library's majors.
+ *
+ * `day.date` is a browser-local grid `Date`, read as a plain calendar date —
+ * the same convention as `keyToLocalDate` / `localDateToKey` (see
+ * src/lib/timeZone.ts), so the browser's own zone never shifts the key.
+ */
+function BookingDayButton({ day, modifiers, ...props }: DayButtonProps) {
+  return (
+    <DefaultDayButton
+      day={day}
+      modifiers={modifiers}
+      data-testid={`booking-day-${localDateToKey(day.date)}`}
+      {...props}
+    />
+  );
+}
 
 /** PAC-88 (contract section 2.4): the server's 400 for a zone its tz database lacks. */
 const DISPLAY_ZONE_REFUSED = "invalid display_time_zone, use an IANA time zone name";
@@ -575,7 +597,7 @@ export default function PublicBooking() {
     return (
       <div className="min-h-screen bg-background">
         <div className="mx-auto max-w-2xl px-4 py-12 sm:py-20">
-          <div className="rounded-2xl border border-border bg-card p-8 text-center shadow-sm">
+          <div data-testid="booking-confirmation" className="rounded-2xl border border-border bg-card p-8 text-center shadow-sm">
             <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-primary-muted">
               <CheckCircle2 className="h-9 w-9 text-primary" strokeWidth={2.2} />
             </div>
@@ -806,6 +828,7 @@ export default function PublicBooking() {
                     // overview lists, from today (displayed zone), is selectable.
                     disabled={(date) => !isSelectable(localDateToKey(date))}
                     className="pointer-events-auto rounded-md border border-border bg-background p-3"
+                    components={{ DayButton: BookingDayButton }}
                   />
                 </div>
 
@@ -819,7 +842,11 @@ export default function PublicBooking() {
                       only in the details step, and a visitor who lost the race
                       to a slot was sent back with no explanation. */}
                   {submitError && (
-                    <p role="alert" className="mb-3 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+                    <p
+                      role="alert"
+                      data-testid="booking-error"
+                      className="mb-3 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+                    >
                       {submitError}
                     </p>
                   )}
@@ -876,20 +903,34 @@ export default function PublicBooking() {
                     </div>
                   ) : slotsFailed || zoneStuck ? null : slots.length === 0 ? (
                     (
-                      <p className="rounded-lg border border-dashed border-border bg-muted/40 p-4 text-sm text-muted-foreground">
+                      /* `booking-slot-list` marks the loaded answer, full or
+                         empty, so the suite can tell "no times available" from
+                         "the slots have not loaded yet" (TESTIDS §1). Only one
+                         of these two branches is ever on the page. */
+                      <p
+                        data-testid="booking-slot-list"
+                        className="rounded-lg border border-dashed border-border bg-muted/40 p-4 text-sm text-muted-foreground"
+                      >
                         {isCollective
                           ? "No time available for all hosts on this day — try another date."
                           : "No time available on this day — try another date."}
                       </p>
                     )
                   ) : (
-                    <div className="grid max-h-[360px] grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-3">
+                    <div
+                      data-testid="booking-slot-list"
+                      className="grid max-h-[360px] grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-3"
+                    >
                       {slots.map((s, i) => {
                         const time = formatTimeInZone(s.start, displayZone);
                         return (
                           <div key={s.start} className="flex flex-col">
                             <button
                               type="button"
+                              // The 24-hour wall clock of the displayed zone, never
+                              // the shown label: that one carries the user's 12/24
+                              // choice and a locale-dependent space (TESTIDS §1).
+                              data-testid={`booking-slot-${wallClockInZone(s.start, displayZone)}`}
                               // Date, time and zone with its offset (spec 3.9, AC-27).
                               aria-label={`${formatDateLongInZone(s.start, displayZone)}, ${time}, ${displayZone} ${slotOffsets[i]}`}
                               onClick={() => {
@@ -998,8 +1039,14 @@ export default function PublicBooking() {
                     />
                   </div>
 
+                  {/* The same id as the step-2 copy of this message: a 409 or
+                      422 moves it there, and only one is ever rendered. */}
                   {submitError && (
-                    <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+                    <p
+                      role="alert"
+                      data-testid="booking-error"
+                      className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+                    >
                       {submitError}
                     </p>
                   )}

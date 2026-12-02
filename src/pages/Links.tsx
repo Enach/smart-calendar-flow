@@ -123,7 +123,9 @@ function LinkCard({
           <div>
             <h3 className="font-serif text-lg leading-snug text-foreground">{link.title}</h3>
             <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-              <span className="truncate font-mono">{publicBookingDisplayUrl(link.slug)}</span>
+              <span data-testid="link-public-url" className="truncate font-mono">
+                {publicBookingDisplayUrl(link.slug)}
+              </span>
               <CopyButton slug={link.slug} />
             </div>
           </div>
@@ -435,7 +437,9 @@ export default function LinksPage() {
                 <Archive className="h-4 w-4" aria-hidden="true" /> Deleted links
               </Link>
             </Button>
-            <Button onClick={openCreate}>
+            {/* The header control is on the page whether or not any link
+                exists; the empty state's own button is not (TESTIDS §2). */}
+            <Button onClick={openCreate} data-testid="link-create-open">
               <Plus className="h-4 w-4" /> New link
             </Button>
           </div>

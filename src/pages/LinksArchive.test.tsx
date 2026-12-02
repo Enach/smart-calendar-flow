@@ -186,6 +186,31 @@ describe("PAC-40 archive page", () => {
     expect(await screen.findByTestId("archive-bookings-empty")).toBeInTheDocument();
   });
 
+  /**
+   * PAC-44: the exact selector chain `tests/pac40-lifecycle.spec.ts` AC-25 and
+   * AC-32 use — `getByTestId("archive-detail").getByTestId("archive-booking-<id>")`.
+   * That chain, not the ids alone, is what went red on the api repo's `main`
+   * for two days (it reported only "element(s) not found"): the id existed, but
+   * the row was no longer being rendered inside the detail. The tests above
+   * scope by `role="dialog"` and so could not have caught it.
+   */
+  it("PAC-44: every booking row is reachable through archive-detail, scoped by its own id", async () => {
+    answer({ links: [ARCHIVED_A], booker_erasure: POLICY_A }, { link: ARCHIVED_A, bookings: [BOOKING, ERASED_BOOKING] });
+    renderPage();
+    fireEvent.click(await screen.findByTestId("archive-view-bookings"));
+
+    const detail = within(await screen.findByTestId("archive-detail"));
+    const live = await detail.findByTestId(`archive-booking-${BOOKING_ID}`);
+    const erased = detail.getByTestId(`archive-booking-${ERASED_BOOKING_ID}`);
+    // The interpolated id is the booking's own, not its neighbour's.
+    expect(live).toHaveAttribute("data-erased", "false");
+    expect(erased).toHaveAttribute("data-erased", "true");
+    expect(live).not.toBe(erased);
+    // And both are inside the list the detail exposes.
+    expect(detail.getByTestId("archive-bookings")).toContainElement(live);
+    expect(detail.getByTestId("archive-bookings")).toContainElement(erased);
+  });
+
   it("AC-32: shows the erased booking without its retained notes", async () => {
     const NOTES = "Jane Roe, Acme Ltd, +33 6 12 34 56 78";
     answer(
