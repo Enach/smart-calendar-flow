@@ -69,3 +69,6 @@ sbom.cdx.json
 # unaudited dependency set.
 bun.lock
 bun.lockb
+
+# CodeDen sessions: scratch files inside the worktree (CLAUDE.md, "Working in CodeDen")
+.scratch/
