@@ -3,7 +3,7 @@
  * keyed create that failed, and the exact texts it shows. Pure: no React, no
  * request. The editor (LinkEditDrawer) owns the key and acts on the result.
  */
-import { isAnswerLost, isApiHttpError, isBudgetExpired } from "@/api/client";
+import { isAnswerLost, isBudgetExpired, isServerFailure } from "@/api/client";
 import { linkCreateConflict } from "@/api/schedulingLinks";
 
 export const LINK_CREATE_TEXT = {
@@ -50,7 +50,7 @@ export type CreateFailure =
 
 /** Contract §7.4: the editor's branch for a failed create, decided on the status and the 409's `error`. */
 export function classifyCreateFailure(e: unknown): CreateFailure {
-  if (isAnswerLost(e) || isBudgetExpired(e) || (isApiHttpError(e) && e.status >= 500)) {
+  if (isAnswerLost(e) || isBudgetExpired(e) || isServerFailure(e)) {
     return { kind: "outcome-unknown" };
   }
   const conflict = linkCreateConflict(e);

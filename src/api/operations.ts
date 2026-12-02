@@ -44,6 +44,8 @@ export const NOT_OPERATIONS: Record<string, string> = {
   "client.isAnswerLost": PURE,
   "client.isBudgetExpired": PURE,
   "client.isRequestTooLarge": PURE,
+  "client.isServerStatus": PURE,
+  "client.isServerFailure": PURE,
   "client.isRateLimited": PURE,
   "client.parseRetryAfterMs": PURE,
   "client.rateLimitRetryAfterMs": PURE,

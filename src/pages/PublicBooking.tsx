@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { HostAvatars } from "@/components/links/HostAvatars";
 import { CoveragePill } from "@/components/CoveragePill";
-import { API_MESSAGES, apiErrorMessage, classifyApiFailure, isApiHttpError } from "@/api/client";
+import { API_MESSAGES, apiErrorMessage, classifyApiFailure, isApiHttpError, isServerStatus } from "@/api/client";
 import { BookingIdempotencyKeyReusedError } from "@/api/generated/schemas";
 import { ApiErrorNotice } from "@/components/ApiErrorNotice";
 import { StillWorking } from "@/components/StillWorking";
@@ -451,7 +451,10 @@ export default function PublicBooking() {
       } else if (kind === "budget") {
         // The one answer that proves nothing was saved: the booker may press Book again.
         setSubmitFailure(e);
-      } else if (kind === "lost" || (status !== undefined && status >= 500)) {
+      } else if (kind === "lost" || isServerStatus(status)) {
+        // `isServerStatus`, not `isServerFailure`: `httpStatus` above reads a
+        // status off anything that carries one, which is wider than
+        // ApiHttpError, and this branch keeps that exact reach.
         // The booking may have been saved (contract §2.4). The chosen time and
         // the typed details stay; the day's times are re-read so the booker
         // can see whether the slot is gone. PAC-82: the one "Try again"
