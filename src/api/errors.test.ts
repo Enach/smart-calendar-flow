@@ -13,10 +13,13 @@ import {
   CLIENT_REQUEST_BOUND_MS,
   HEALTH_PROBE_BOUND_MS,
   isBudgetExpired,
+  isServerFailure,
+  isServerStatus,
   parseRetryAfterMs,
   RATE_LIMIT_DEFAULT_RETRY_MS,
   rateLimitRetryAfterMs,
   requestApi,
+  SERVER_FAILURE_MIN_STATUS,
 } from "./client";
 
 const fetchMock = vi.fn<typeof fetch>();
@@ -271,6 +274,56 @@ describe("PAC-83 error taxonomy (contract §2, §3)", () => {
       expect(apiFailureMessage(e, "booking").message).toBe(API_MESSAGES.lostBooking);
     }
     expect(apiFailureMessage(new ApiRequestCancelledError(), "read")).toEqual({ message: "", retry: false });
+  });
+});
+
+/**
+ * PAC-69 follow-up: the six `>= 500` literals that each decided "the server
+ * failed" now read the boundary from one place. The rules themselves are
+ * unchanged — each still asks its own question — so these cases pin the
+ * boundary and the two predicates' edges, which is what the six now share.
+ */
+describe("PAC-69 follow-up: one 5xx boundary", () => {
+  it("puts the boundary at 500 and nowhere else", () => {
+    expect(SERVER_FAILURE_MIN_STATUS).toBe(500);
+    for (const status of [500, 501, 502, 503, 504, 524, 599]) {
+      expect(isServerStatus(status)).toBe(true);
+    }
+    // 429 matters most: the booking rate-limit copy depends on it staying 4xx.
+    for (const status of [200, 204, 400, 404, 409, 413, 422, 429, 499]) {
+      expect(isServerStatus(status)).toBe(false);
+    }
+    // No status at all is not a server failure (the booking page's reader
+    // returns undefined for an error that carries none).
+    expect(isServerStatus(undefined)).toBe(false);
+  });
+
+  it("isServerFailure is an HTTP answer's status, not a lost answer", () => {
+    expect(isServerFailure(new ApiHttpError(500, { error: "internal error" }))).toBe(true);
+    expect(isServerFailure(new ApiHttpError(503))).toBe(true);
+    expect(isServerFailure(new ApiHttpError(499))).toBe(false);
+    expect(isServerFailure(new ApiHttpError(429))).toBe(false);
+    // A gateway error IS a 5xx, but it is classified `lost` and its status is
+    // the proxy's, not an answer the server chose — so it is not a server
+    // failure here, exactly as the six call sites treated it before.
+    expect(isServerFailure(new ApiGatewayError(502))).toBe(false);
+    expect(isServerFailure(new ApiUnreachableError("timeout"))).toBe(false);
+    expect(isServerFailure(new ApiRequestCancelledError())).toBe(false);
+    // Not an API failure at all: #222's unreadable-confirmation error is a
+    // plain Error with no status, and must never read as a server failure.
+    expect(isServerFailure(new Error("Your booking was made, but …"))).toBe(false);
+    expect(isServerFailure(undefined)).toBe(false);
+    expect(isServerFailure(null)).toBe(false);
+    expect(isServerFailure({ status: 500 })).toBe(false);
+  });
+
+  it("leaves each rule's own question answered as before", () => {
+    // The wording rule (this issue), the booking's "may have been saved"
+    // (contract §2.4) and the budget 503's precedence are all unchanged.
+    expect(apiErrorMessage(new ApiHttpError(500, { error: "internal error" }))).toBe(API_MESSAGES.serverProblem);
+    expect(apiFailureMessage(new ApiHttpError(500, { error: "x" }), "booking").message).toBe(API_MESSAGES.lostBooking);
+    expect(apiFailureMessage(new ApiHttpError(503, { error: "request timed out" }), "read").message).toBe(API_MESSAGES.budgetRead);
+    expect(apiFailureMessage(new ApiHttpError(429), "booking").message).toBe(API_MESSAGES.rateLimitedBooking);
   });
 });
 
